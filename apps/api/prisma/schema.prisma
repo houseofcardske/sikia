@@ -1,0 +1,211 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  AGENT
+  SUPERVISOR
+  ADMIN
+}
+
+enum Channel {
+  VOICE
+  WHATSAPP
+  MESSENGER
+  INSTAGRAM
+  EMAIL
+  SMS
+}
+
+enum Direction {
+  INBOUND
+  OUTBOUND
+}
+
+enum ConversationStatus {
+  OPEN
+  PENDING
+  RESOLVED
+}
+
+enum DeliveryState {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+}
+
+enum HealthState {
+  GREEN
+  AMBER
+  RED
+}
+
+enum DealStage {
+  LEAD
+  CONTACTED
+  PROPOSAL
+  WON
+  LOST
+}
+
+model Tenant {
+  id            String   @id @default(cuid())
+  name          String
+  plan          String   @default("pilot")
+  timezone      String   @default("Africa/Nairobi")
+  slaTargetSecs Int      @default(20)
+  slaTargetPct  Int      @default(80)
+  createdAt     DateTime @default(now())
+  users         User[]
+  contacts      Contact[]
+  conversations Conversation[]
+  channels      ChannelConnection[]
+  events        EventLog[]
+}
+
+model User {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  name      String
+  email     String
+  role      Role     @default(AGENT)
+  skills    String[]
+  createdAt DateTime @default(now())
+  conversations Conversation[]
+  calls     Call[]
+  notes     Note[]
+  @@unique([tenantId, email])
+}
+
+model Contact {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  name      String
+  company   String?
+  phone     String?
+  email     String?
+  tags      String[]
+  createdAt DateTime @default(now())
+  conversations Conversation[]
+  payments  Payment[]
+  deals     Deal[]
+  @@index([tenantId, phone])
+}
+
+model Conversation {
+  id          String   @id @default(cuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  contactId   String
+  contact     Contact  @relation(fields: [contactId], references: [id])
+  agentId     String?
+  agent       User?    @relation(fields: [agentId], references: [id])
+  channel     Channel
+  status      ConversationStatus @default(OPEN)
+  queue       String?
+  disposition String?
+  openedAt    DateTime @default(now())
+  closedAt    DateTime?
+  messages    Message[]
+  calls       Call[]
+  notes       Note[]
+  @@index([tenantId, status])
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  direction      Direction
+  body           String
+  delivery       DeliveryState @default(QUEUED)
+  attempts       Int      @default(0)
+  nextAttemptAt  DateTime?
+  createdAt      DateTime @default(now())
+}
+
+model Call {
+  id             String   @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  agentId        String?
+  agent          User?    @relation(fields: [agentId], references: [id])
+  direction      Direction
+  queue          String?
+  waitSecs       Int      @default(0)
+  talkSecs       Int      @default(0)
+  holdSecs       Int      @default(0)
+  wrapSecs       Int      @default(0)
+  answered       Boolean  @default(false)
+  recordingRef   String?
+  startedAt      DateTime @default(now())
+}
+
+model Note {
+  id             String   @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  authorId       String
+  author         User     @relation(fields: [authorId], references: [id])
+  body           String
+  createdAt      DateTime @default(now())
+}
+
+model Deal {
+  id        String   @id @default(cuid())
+  tenantId  String
+  contactId String
+  contact   Contact  @relation(fields: [contactId], references: [id])
+  title     String
+  valueKes  Int      @default(0)
+  stage     DealStage @default(LEAD)
+  createdAt DateTime @default(now())
+  payments  Payment[]
+}
+
+model Payment {
+  id          String   @id @default(cuid())
+  tenantId    String
+  contactId   String
+  contact     Contact  @relation(fields: [contactId], references: [id])
+  dealId      String?
+  deal        Deal?    @relation(fields: [dealId], references: [id])
+  amountKes   Int
+  mpesaCode   String
+  receivedAt  DateTime @default(now())
+  @@unique([tenantId, mpesaCode])
+}
+
+model ChannelConnection {
+  id            String   @id @default(cuid())
+  tenantId      String
+  tenant        Tenant   @relation(fields: [tenantId], references: [id])
+  channel       Channel
+  provider      String
+  credentialRef String
+  tokenExpiresAt DateTime?
+  lastSuccessAt DateTime?
+  health        HealthState @default(GREEN)
+  healthReason  String?
+  @@unique([tenantId, channel])
+}
+
+model EventLog {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String
+  createdAt DateTime @default(now())
+  @@index([tenantId, createdAt])
+}

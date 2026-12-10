@@ -1,0 +1,12 @@
+{
+  "name": "sikia",
+  "private": true,
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "infra": "docker compose up -d",
+    "api": "npm run dev -w apps/api",
+    "web": "npm run dev -w apps/web",
+    "db:migrate": "npm run db:migrate -w apps/api",
+    "check": "bash scripts/post-release-check.sh"
+  }
+}
