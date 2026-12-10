@@ -1,6 +1,7 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import { connectors } from "./connectors/registry.js";
+import { registerRoutes } from "./routes.js";
 
 const app = Fastify({ logger: true });
 await app.register(cors, { origin: true });
@@ -15,5 +16,7 @@ app.get("/channels/health", async () => {
   return { channels: results };
 });
 
-const port = Number(process.env.PORT ?? 4000);
+await registerRoutes(app);
+
+const port = Number(process.env.PORT ?? 4001);
 await app.listen({ port, host: "0.0.0.0" });
