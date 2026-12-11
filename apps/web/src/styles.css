@@ -1,0 +1,69 @@
+:root {
+  --bg: #f3f6f5;
+  --surface: #ffffff;
+  --ink: #10201c;
+  --muted: #5b6e68;
+  --line: #d6e0dc;
+  --teal: #0f6b5c;
+  --green: #1b7f4b;
+  --amber: #b07a10;
+  --red: #b3342b;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.5 system-ui, "Segoe UI", sans-serif;
+}
+
+ul { list-style: none; margin: 0; padding: 0; }
+
+.page { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.top h1 { margin: 0; color: var(--teal); font-size: 32px; }
+.sub { color: var(--muted); }
+h2 { font-size: 17px; margin: 24px 0 12px; }
+.muted { color: var(--muted); }
+.problem { color: var(--red); }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.tile {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--line);
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+.tile.good { border-top-color: var(--green); }
+.tile.warn { border-top-color: var(--amber); }
+.tile-name { color: var(--muted); font-size: 13px; }
+.tile-value { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tile-note { color: var(--muted); font-size: 13px; }
+
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 24px; }
+@media (max-width: 760px) { .columns { grid-template-columns: minmax(0, 1fr); } }
+
+.channels, .convs {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.channels li, .convs li { border-top: 1px solid var(--line); }
+.channels li:first-child, .convs li:first-child { border-top: 0; }
+
+.channels li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 14px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.dot.green { background: var(--green); }
+.dot.amber { background: var(--amber); }
+.dot.red { background: var(--red); }
+.ch-name { font-weight: 600; min-width: 90px; }
+.ch-state, .ch-reason { color: var(--muted); font-size: 13px; }
+
+.convs li { padding: 12px 14px; }
+.conv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; margin: 2px 0; }
+.badge { background: #d9ece7; color: var(--teal); border-radius: 99px; padding: 1px 9px; font-size: 12px; font-weight: 600; }
+.badge.status { background: #eef1f0; color: var(--muted); }
+.conv-body { overflow-wrap: anywhere; }

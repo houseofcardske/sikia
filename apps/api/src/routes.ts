@@ -56,6 +56,7 @@ export async function registerRoutes(app: FastifyInstance) {
       callsAnswered: calls.filter((c) => c.answered).length,
       serviceLevelPct: round1(serviceLevel(calls, tenant.slaTargetSecs)),
       serviceLevelTargetSecs: tenant.slaTargetSecs,
+      serviceLevelTargetPct: tenant.slaTargetPct,
       abandonRatePct: round1(abandonRate(calls)),
       avgSpeedOfAnswerSecs: round1(asa(calls)),
       avgHandleTimeSecs: round1(aht(calls)),
