@@ -16,7 +16,7 @@ async function main() {
   });
 
   await prisma.user.create({
-    data: { tenantId, name: "Amina Admin", email: "admin@demo.test", role: "ADMIN" },
+    data: { tenantId, name: "Kelly Admin", email: "admin@demo.test", role: "ADMIN" },
   });
   await prisma.user.create({
     data: { tenantId, name: "Sam Supervisor", email: "supervisor@demo.test", role: "SUPERVISOR" },

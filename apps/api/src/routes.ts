@@ -1,21 +1,15 @@
 import type { FastifyInstance } from "fastify";
 import { prisma } from "./db.js";
 import { serviceLevel, abandonRate, asa, aht } from "./kpi/formulas.js";
-
-// Temporary: until login exists, every request uses the demo company.
-const DEFAULT_TENANT = "demo-tenant";
-
-function tenantOf(query: unknown): string {
-  const t = (query as { tenantId?: string } | undefined)?.tenantId;
-  return t || DEFAULT_TENANT;
-}
+import { requireAuth, currentUser } from "./auth/guard.js";
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
+// Every route reads the company (tenant) from the signed-in user, never from the request.
 export async function registerRoutes(app: FastifyInstance) {
-  // All contacts, A to Z.
-  app.get("/contacts", async (req) => {
-    const tenantId = tenantOf(req.query);
+  // All contacts, A to Z. Any signed-in user.
+  app.get("/contacts", { preHandler: requireAuth() }, async (req) => {
+    const { tenantId } = currentUser(req);
     const contacts = await prisma.contact.findMany({
       where: { tenantId },
       orderBy: { name: "asc" },
@@ -24,8 +18,8 @@ export async function registerRoutes(app: FastifyInstance) {
   });
 
   // Conversations, newest first, each with the contact and its latest message.
-  app.get("/conversations", async (req) => {
-    const tenantId = tenantOf(req.query);
+  app.get("/conversations", { preHandler: requireAuth() }, async (req) => {
+    const { tenantId } = currentUser(req);
     const rows = await prisma.conversation.findMany({
       where: { tenantId },
       orderBy: { openedAt: "desc" },
@@ -41,11 +35,11 @@ export async function registerRoutes(app: FastifyInstance) {
     return { conversations };
   });
 
-  // KPIs worked out from inbound call records.
-  app.get("/kpis", async (req, reply) => {
-    const tenantId = tenantOf(req.query);
+  // KPIs worked out from inbound call records. Supervisors and admins only.
+  app.get("/kpis", { preHandler: requireAuth("SUPERVISOR", "ADMIN") }, async (req, reply) => {
+    const { tenantId } = currentUser(req);
     const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
-    if (!tenant) return reply.code(404).send({ error: "Unknown tenant" });
+    if (!tenant) return reply.code(404).send({ error: "Unknown company" });
 
     const calls = await prisma.call.findMany({
       where: { direction: "INBOUND", conversation: { tenantId } },

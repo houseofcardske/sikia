@@ -76,6 +76,7 @@ model User {
   name      String
   email     String
   role      Role     @default(AGENT)
+  passwordHash String?
   skills    String[]
   createdAt DateTime @default(now())
   conversations Conversation[]
