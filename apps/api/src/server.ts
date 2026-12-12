@@ -6,6 +6,7 @@ import { connectors } from "./connectors/registry.js";
 import { registerRoutes } from "./routes.js";
 import { registerAuthRoutes } from "./auth/routes.js";
 import { requireAuth } from "./auth/guard.js";
+import { registerInboxRoutes, startOutbox } from "./inbox.js";
 
 const secret = process.env.JWT_SECRET;
 if (!secret || secret.length < 32) {
@@ -30,6 +31,8 @@ app.get("/channels/health", { preHandler: requireAuth("SUPERVISOR", "ADMIN") }, 
 
 await registerAuthRoutes(app);
 await registerRoutes(app);
+await registerInboxRoutes(app);
+startOutbox(app.log);
 
 const port = Number(process.env.PORT ?? 4001);
 await app.listen({ port, host: "0.0.0.0" });

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import App from "./App";
 import Login from "./Login";
+import Inbox from "./Inbox";
 
 type Role = "AGENT" | "SUPERVISOR" | "ADMIN";
 type Me = { name: string; role: Role; tenantName: string };
@@ -11,14 +12,17 @@ const ROLE_NAMES: Record<Role, string> = {
   ADMIN: "Admin",
 };
 
-function AgentHome() {
+function Body({ role }: { role: Role }) {
+  const [tab, setTab] = useState<"dash" | "inbox">(role === "AGENT" ? "inbox" : "dash");
+  if (role === "AGENT") return <Inbox />;
   return (
-    <main className="page">
-      <h2>Your inbox</h2>
-      <p className="muted">
-        The agent inbox is the next screen to be built. Supervisors and admins see the dashboard.
-      </p>
-    </main>
+    <>
+      <div className="tabs">
+        <button className={tab === "dash" ? "on" : ""} onClick={() => setTab("dash")}>Dashboard</button>
+        <button className={tab === "inbox" ? "on" : ""} onClick={() => setTab("inbox")}>Inbox</button>
+      </div>
+      {tab === "dash" ? <App /> : <Inbox />}
+    </>
   );
 }
 
@@ -79,7 +83,7 @@ export default function Gate() {
         <span>{me.name} · {ROLE_NAMES[me.role]}</span>
         <button className="btn quiet" onClick={signOut}>Sign out</button>
       </div>
-      {me.role === "AGENT" ? <AgentHome /> : <App />}
+      <Body role={me.role} />
     </>
   );
 }
