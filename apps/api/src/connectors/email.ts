@@ -147,10 +147,14 @@ export const emailConnector: Connector = {
 
 /** Keeps only what the customer just wrote, not the quoted copy of the old thread. */
 function cleanBody(text: string): string {
-  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  let t = text.replace(/\r\n/g, "\n");
+  // ATTRIBUTION: "On <date>, <name> <address> wrote:" can be split over two lines.
+  const attribution = /(^|\n)On (?:[^\n]*\n)?[^\n]*wrote:[ \t]*(\n|$)/;
+  const m = attribution.exec(t);
+  if (m) t = t.slice(0, m.index);
+  const lines = t.split("\n");
   const kept: string[] = [];
   for (const line of lines) {
-    if (/^On .+ wrote:\s*$/i.test(line)) break;
     if (/^-{2,}\s*(Original Message|Forwarded message)/i.test(line)) break;
     if (/^From:\s.+/.test(line) && kept.length > 0 && kept[kept.length - 1].trim() === "") break;
     if (line.startsWith(">")) continue;
