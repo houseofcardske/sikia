@@ -103,6 +103,7 @@ model Contact {
 
 model Conversation {
   id          String   @id @default(cuid())
+  subject     String?
   tenantId    String
   tenant      Tenant   @relation(fields: [tenantId], references: [id])
   contactId   String
@@ -123,6 +124,7 @@ model Conversation {
 
 model Message {
   id             String   @id @default(cuid())
+  externalId     String?  @unique
   conversationId String
   conversation   Conversation @relation(fields: [conversationId], references: [id])
   direction      Direction

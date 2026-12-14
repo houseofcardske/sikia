@@ -6,7 +6,7 @@ function stub(channel: Connector["channel"]): Connector {
   return {
     channel,
     async send() {
-      throw new Error(`${channel} connector not configured yet`);
+      throw new Error(channel + " connector not configured yet");
     },
     async healthCheck(): Promise<HealthResult> {
       return {

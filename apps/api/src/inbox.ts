@@ -6,7 +6,7 @@ import { requireAuth, currentUser, type AuthUser } from "./auth/guard.js";
 
 const MAX_ATTEMPTS = 5;
 
-type Target = { id: string; channel: string; contact: { email: string | null; phone: string | null } };
+type Target = { id: string; channel: string; subject?: string | null; contact: { email: string | null; phone: string | null } };
 
 /** Where a message goes: email address for EMAIL, phone number for everything else. */
 function addressFor(c: Target): string | null {
@@ -23,7 +23,12 @@ async function deliver(messageId: string, convo: Target, body: string, attemptsS
   try {
     if (!to) throw new Error("This contact has no " + (convo.channel === "EMAIL" ? "email address" : "phone number"));
     if (!connector) throw new Error(convo.channel + " is not set up");
-    await connector.send(to, body);
+    const lastIn = await prisma.message.findFirst({
+      where: { conversationId: convo.id, direction: "INBOUND", externalId: { not: null } },
+      orderBy: { createdAt: "desc" },
+      select: { externalId: true },
+    });
+    await connector.send(to, body, { subject: convo.subject ?? null, inReplyTo: lastIn?.externalId ?? null });
     return prisma.message.update({
       where: { id: messageId },
       data: { delivery: "SENT", attempts: attemptsSoFar + 1, nextAttemptAt: null },
@@ -98,6 +103,7 @@ export async function registerInboxRoutes(app: FastifyInstance) {
         channel: c.channel,
         status: c.status,
         queue: c.queue,
+        subject: c.subject,
         contact: c.contact,
         agentName: c.agent?.name ?? null,
         mine: c.agentId === user.id,
@@ -131,6 +137,7 @@ export async function registerInboxRoutes(app: FastifyInstance) {
         agentName: c.agent?.name ?? null,
         mine: c.agentId === user.id,
         unassigned: c.agentId === null,
+        subject: c.subject,
         messages: c.messages.map((m) => ({
           id: m.id,
           direction: m.direction,

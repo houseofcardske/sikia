@@ -17,6 +17,7 @@ type Msg = { id: string; direction: "INBOUND" | "OUTBOUND"; body: string; delive
 
 type Thread = {
   id: string;
+  subject: string | null;
   channel: string;
   status: string;
   contact: { name: string; company: string | null; email: string | null; phone: string | null };
@@ -162,6 +163,7 @@ export default function Inbox() {
             <header className="thread-head">
               <div>
                 <h2>{thread.contact.name}</h2>
+                {thread.subject && <p><b>{thread.subject}</b></p>}
                 <p className="muted">
                   {[thread.contact.company, CHANNEL_NAMES[thread.channel], thread.channel === "EMAIL" ? thread.contact.email : thread.contact.phone]
                     .filter(Boolean)
