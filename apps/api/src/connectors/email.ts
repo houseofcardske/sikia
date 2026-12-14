@@ -65,22 +65,41 @@ function imap(c: Config) {
   return client;
 }
 
-/** A plain-words reason for the health panel. Never includes the password. */
-function reasonFor(e: unknown): string {
-  const err = e as { authenticationFailed?: boolean; code?: string };
+/** Plain-words reason and next step for the health panel. Never includes the password. */
+function describe(e: unknown): { reason: string; fix: string } {
+  const err = e as { authenticationFailed?: boolean; code?: string; name?: string };
   if (err?.authenticationFailed || err?.code === "EAUTH") {
-    return "The mailbox rejected the email address or app password.";
+    return {
+      reason: "The mailbox rejected the email address or app password.",
+      fix: "Create a new app password for the mailbox and update it in the settings file.",
+    };
   }
   const network = ["ENOTFOUND", "ETIMEDOUT", "ECONNREFUSED", "ECONNRESET", "ESOCKET", "EDNS", "ETIMEOUT"];
   if (err?.code && network.includes(err.code)) {
-    return "Cannot reach the mail server. Check the internet connection.";
+    return {
+      reason: "Cannot reach the mail server.",
+      fix: "Check the internet connection of the computer running Sikia. Sikia keeps trying by itself.",
+    };
   }
-  return "The mail check failed. The API log has the details.";
+  if (err?.name === "PrismaClientInitializationError" || err?.code === "P1001") {
+    return {
+      reason: "Email logs in fine, but Sikia's database is not answering, so new mail cannot be saved.",
+      fix: "Start the database. Sikia picks up the waiting mail afterwards.",
+    };
+  }
+  return {
+    reason: "The mail check failed in an unexpected way.",
+    fix: "Sikia keeps trying. The API log has the details.",
+  };
 }
 
 // ---------------------------------------------------------------- health
 
-const poll: { startedAt: number | null; lastOkAt: number | null } = { startedAt: null, lastOkAt: null };
+const poll: {
+  startedAt: number | null;
+  lastOkAt: number | null;
+  lastError: { reason: string; fix: string } | null;
+} = { startedAt: null, lastOkAt: null, lastError: null };
 let cached: { at: number; result: HealthResult } | null = null;
 let inflight: Promise<HealthResult> | null = null;
 
@@ -91,20 +110,35 @@ async function runCheck(c: Config): Promise<HealthResult> {
     const client = imap(c);
     await client.connect();
     await client.logout();
-    const lastGood = poll.lastOkAt ?? poll.startedAt;
-    if (lastGood && Date.now() - lastGood > 5 * 60 * 1000) {
-      return { state: "AMBER", reason: "Incoming email has not been checked for over 5 minutes.", checkedAt };
-    }
-    return { state: "GREEN", checkedAt };
   } catch (e) {
-    return { state: "RED", reason: reasonFor(e), checkedAt };
+    return { state: "RED", ...describe(e), checkedAt };
   }
+  // Login works. Now check that incoming mail is really being collected.
+  if (poll.lastError) {
+    return { state: "AMBER", ...poll.lastError, checkedAt };
+  }
+  const lastGood = poll.lastOkAt ?? poll.startedAt;
+  if (lastGood && Date.now() - lastGood > 5 * 60 * 1000) {
+    return {
+      state: "AMBER",
+      reason: "Incoming email has not been checked for over 5 minutes.",
+      fix: "Sikia keeps trying. If this stays, restart the server.",
+      checkedAt,
+    };
+  }
+  return { state: "GREEN", checkedAt };
 }
 
 async function health(): Promise<HealthResult> {
   const c = config();
   if (!c) {
-    return { state: "AMBER", reason: "Not configured yet", checkedAt: new Date().toISOString() };
+    return {
+      state: "AMBER",
+      configured: false,
+      reason: "Not set up yet.",
+      fix: "Add the mailbox address and app password to the settings file.",
+      checkedAt: new Date().toISOString(),
+    };
   }
   // A real login test at most once a minute, however often the dashboard asks.
   if (cached && Date.now() - cached.at < 60_000) return cached.result;
@@ -252,8 +286,10 @@ export function startEmailInbox(log: FastifyBaseLogger) {
     try {
       await pollOnce(c, log);
       poll.lastOkAt = Date.now();
+      poll.lastError = null;
     } catch (e) {
-      log.error(e, "Email check failed: " + reasonFor(e));
+      poll.lastError = describe(e);
+      log.error(e, "Email check failed: " + poll.lastError.reason);
     } finally {
       running = false;
     }

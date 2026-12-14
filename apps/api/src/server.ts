@@ -6,6 +6,7 @@ import { connectors } from "./connectors/registry.js";
 import { registerRoutes } from "./routes.js";
 import { registerAuthRoutes } from "./auth/routes.js";
 import { requireAuth } from "./auth/guard.js";
+import { registerHealthRoute } from "./health.js";
 import { registerInboxRoutes, startOutbox } from "./inbox.js";
 import { startEmailInbox } from "./connectors/email.js";
 
@@ -23,12 +24,7 @@ await app.register(jwt, { secret, cookie: { cookieName: "sikia_token", signed: f
 app.get("/health", async () => ({ ok: true, time: new Date().toISOString() }));
 
 // Channel health panel: one entry per channel, never hidden or greyed out.
-app.get("/channels/health", { preHandler: requireAuth("SUPERVISOR", "ADMIN") }, async () => {
-  const results = await Promise.all(
-    connectors.map(async (c) => ({ channel: c.channel, ...(await c.healthCheck()) }))
-  );
-  return { channels: results };
-});
+await registerHealthRoute(app);
 
 await registerAuthRoutes(app);
 await registerRoutes(app);

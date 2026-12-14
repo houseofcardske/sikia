@@ -1,6 +1,11 @@
 export type HealthResult = {
   state: "GREEN" | "AMBER" | "RED";
+  /** What is wrong, in plain words. */
   reason?: string;
+  /** What to do about it, in plain words. */
+  fix?: string;
+  /** false when nobody has set this channel up yet. It is then not a fault. */
+  configured?: boolean;
   checkedAt: string;
 };
 

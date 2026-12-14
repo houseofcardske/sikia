@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import ChannelPanel from "./ChannelPanel";
 
 type Kpis = {
   callsOffered: number;
@@ -9,13 +10,6 @@ type Kpis = {
   abandonRatePct: number;
   avgSpeedOfAnswerSecs: number;
   avgHandleTimeSecs: number;
-};
-
-type Channel = {
-  channel: string;
-  state: "GREEN" | "AMBER" | "RED";
-  reason?: string;
-  checkedAt: string;
 };
 
 type Conversation = {
@@ -97,7 +91,6 @@ function Tile(props: { name: string; value: string; note: string; tone?: "good" 
 
 export default function App() {
   const kpis = useApi<Kpis>("/kpis");
-  const channels = useApi<{ channels: Channel[] }>("/channels/health");
   const convs = useApi<{ conversations: Conversation[] }>("/conversations");
 
   const k = kpis.data;
@@ -141,23 +134,7 @@ export default function App() {
       </section>
 
       <div className="columns">
-        <section aria-label="Channel health">
-          <h2>Channel health</h2>
-          {channels.error && <p className="problem">{channels.error}</p>}
-          {!channels.data && !channels.error && <p className="muted">Loading…</p>}
-          <ul className="channels">
-            {channels.data?.channels.map((c) => (
-              <li key={c.channel}>
-                <span className={`dot ${c.state.toLowerCase()}`} aria-hidden="true" />
-                <span className="ch-name">{channelName(c.channel)}</span>
-                <span className="ch-state">
-                  {c.state === "GREEN" ? "Working" : c.state === "AMBER" ? "Needs attention" : "Down"}
-                </span>
-                {c.reason && <span className="ch-reason">{c.reason}</span>}
-              </li>
-            ))}
-          </ul>
-        </section>
+        <ChannelPanel />
 
         <section aria-label="Conversations">
           <h2>Conversations</h2>

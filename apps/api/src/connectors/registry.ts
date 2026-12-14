@@ -6,12 +6,13 @@ function stub(channel: Connector["channel"]): Connector {
   return {
     channel,
     async send() {
-      throw new Error(channel + " connector not configured yet");
+      throw new Error(channel + " is not set up yet");
     },
     async healthCheck(): Promise<HealthResult> {
       return {
         state: "AMBER",
-        reason: "Not configured yet",
+        configured: false,
+        reason: "Not set up yet.",
         checkedAt: new Date().toISOString(),
       };
     },
