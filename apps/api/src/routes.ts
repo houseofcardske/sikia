@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { prisma } from "./db.js";
 import { serviceLevel, abandonRate, asa, aht } from "./kpi/formulas.js";
 import { requireAuth, currentUser } from "./auth/guard.js";
+import { startOfToday } from "./kpi/agents.js";
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -42,7 +43,7 @@ export async function registerRoutes(app: FastifyInstance) {
     if (!tenant) return reply.code(404).send({ error: "Unknown company" });
 
     const calls = await prisma.call.findMany({
-      where: { direction: "INBOUND", conversation: { tenantId } },
+      where: { direction: "INBOUND", conversation: { tenantId }, startedAt: { gte: startOfToday(tenant.timezone) } },
     });
 
     return {

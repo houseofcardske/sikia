@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import App from "./App";
 import Login from "./Login";
 import Inbox from "./Inbox";
+import Agents from "./Agents";
 
 type Role = "AGENT" | "SUPERVISOR" | "ADMIN";
 type Me = { name: string; role: Role; tenantName: string };
@@ -13,15 +14,16 @@ const ROLE_NAMES: Record<Role, string> = {
 };
 
 function Body({ role }: { role: Role }) {
-  const [tab, setTab] = useState<"dash" | "inbox">(role === "AGENT" ? "inbox" : "dash");
+  const [tab, setTab] = useState<"dash" | "inbox" | "agents">(role === "AGENT" ? "inbox" : "dash");
   if (role === "AGENT") return <Inbox />;
   return (
     <>
       <div className="tabs">
         <button className={tab === "dash" ? "on" : ""} onClick={() => setTab("dash")}>Dashboard</button>
         <button className={tab === "inbox" ? "on" : ""} onClick={() => setTab("inbox")}>Inbox</button>
+        <button className={tab === "agents" ? "on" : ""} onClick={() => setTab("agents")}>Agents</button>
       </div>
-      {tab === "dash" ? <App /> : <Inbox />}
+      {tab === "dash" ? <App /> : tab === "inbox" ? <Inbox /> : <Agents />}
     </>
   );
 }

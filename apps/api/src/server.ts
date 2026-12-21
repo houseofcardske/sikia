@@ -8,6 +8,7 @@ import { registerAuthRoutes } from "./auth/routes.js";
 import { requireAuth } from "./auth/guard.js";
 import { registerHealthRoute } from "./health.js";
 import { registerInboxRoutes, startOutbox } from "./inbox.js";
+import { registerAgentRoutes } from "./agents.js";
 import { startEmailInbox } from "./connectors/email.js";
 
 const secret = process.env.JWT_SECRET;
@@ -29,6 +30,7 @@ await registerHealthRoute(app);
 await registerAuthRoutes(app);
 await registerRoutes(app);
 await registerInboxRoutes(app);
+await registerAgentRoutes(app);
 startOutbox(app.log);
 startEmailInbox(app.log);
 
