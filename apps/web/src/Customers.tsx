@@ -25,6 +25,7 @@ type Conv = {
 };
 
 type Detail = {
+  canDelete?: boolean;
   customer: { id: string; name: string; company: string | null; phone: string | null; email: string | null; createdAt: string };
   conversations: Conv[];
   deals: { id: string; title: string; valueKes: number; stage: string }[];
@@ -47,11 +48,11 @@ const mins = (s: number) => (s >= 60 ? Math.floor(s / 60) + "m " + (s % 60) + "s
 async function call(path: string, init?: RequestInit) {
   const r = await fetch("/api" + path, init);
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error ?? "Something went wrong. Please try again.");
+  if (!r.ok) throw Object.assign(new Error(d.error ?? "Something went wrong. Please try again."), { existingId: d.existingId as string | undefined });
   return d;
 }
 
-function CustomerForm(props: { initial: Values; title: string; busy: boolean; error: string; onSave: (v: Values) => void; onCancel: () => void }) {
+function CustomerForm(props: { initial: Values; title: string; busy: boolean; error: string; existingId?: string; onOpenExisting?: (id: string) => void; onSave: (v: Values) => void; onCancel: () => void }) {
   const [v, setV] = useState<Values>(props.initial);
   const set = (k: keyof Values) => (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value });
   const submit = (e: FormEvent) => {
@@ -70,6 +71,9 @@ function CustomerForm(props: { initial: Values; title: string; busy: boolean; er
       <label htmlFor="c-email">Email (optional)</label>
       <input id="c-email" type="email" value={v.email} onChange={set("email")} maxLength={120} />
       {props.error && <p className="problem" role="alert">{props.error}</p>}
+      {props.existingId && props.onOpenExisting && (
+        <p><button type="button" className="btn quiet" onClick={() => props.onOpenExisting!(props.existingId!)}>Open the existing customer</button></p>
+      )}
       <div className="cust-form-row">
         <button type="submit" className="btn" disabled={props.busy || !v.name.trim()}>{props.busy ? "Saving…" : "Save"}</button>
         <button type="button" className="btn quiet" onClick={props.onCancel}>Cancel</button>
@@ -120,6 +124,8 @@ export default function Customers() {
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [existingId, setExistingId] = useState<string | undefined>(undefined);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const paneRef = useRef<HTMLElement | null>(null);
 
   // Wait a moment after typing before searching.
@@ -154,6 +160,8 @@ export default function Customers() {
     setMode("view");
     setShowAll(false);
     setError("");
+    setExistingId(undefined);
+    setConfirmDelete(false);
     loadDetail(id);
     if (window.innerWidth < 760) setTimeout(() => paneRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   }
@@ -161,6 +169,7 @@ export default function Customers() {
   async function save(v: Values) {
     setBusy(true);
     setFormError("");
+    setExistingId(undefined);
     try {
       if (mode === "new") {
         const d = await call("/customers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v) });
@@ -174,6 +183,25 @@ export default function Customers() {
       }
     } catch (e) {
       setFormError((e as Error).message);
+      setExistingId((e as Error & { existingId?: string }).existingId);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!selected) return;
+    setBusy(true);
+    try {
+      await call("/customers/" + selected, { method: "DELETE" });
+      setSelected(null);
+      setDetail(null);
+      setConfirmDelete(false);
+      setError("");
+      loadList();
+    } catch (e) {
+      setError((e as Error).message);
+      setConfirmDelete(false);
     } finally {
       setBusy(false);
     }
@@ -213,14 +241,14 @@ export default function Customers() {
         {error && <p className="problem pad" role="alert">{error}</p>}
 
         {mode === "new" && (
-          <CustomerForm title="Add a customer" initial={{ name: "", company: "", phone: "", email: "" }} busy={busy} error={formError} onSave={save} onCancel={() => setMode("view")} />
+          <CustomerForm title="Add a customer" initial={{ name: "", company: "", phone: "", email: "" }} busy={busy} error={formError} existingId={existingId} onOpenExisting={pick} onSave={save} onCancel={() => setMode("view")} />
         )}
 
         {mode !== "new" && !selected && <p className="muted pad">Pick a customer on the left, or add a new one.</p>}
         {mode !== "new" && selected && !detail && !error && <p className="muted pad">Loading…</p>}
 
         {mode === "edit" && c && (
-          <CustomerForm title={"Edit " + c.name} initial={{ name: c.name, company: c.company ?? "", phone: c.phone ?? "", email: c.email ?? "" }} busy={busy} error={formError} onSave={save} onCancel={() => setMode("view")} />
+          <CustomerForm title={"Edit " + c.name} initial={{ name: c.name, company: c.company ?? "", phone: c.phone ?? "", email: c.email ?? "" }} busy={busy} error={formError} existingId={existingId} onOpenExisting={pick} onSave={save} onCancel={() => setMode("view")} />
         )}
 
         {mode === "view" && detail && c && (
@@ -232,7 +260,15 @@ export default function Customers() {
                 <p className="muted">Customer since {day(c.createdAt)}</p>
               </div>
               <div className="thread-actions">
-                <button className="btn quiet" onClick={() => { setMode("edit"); setFormError(""); }}>Edit details</button>
+                <button className="btn quiet" onClick={() => { setMode("edit"); setFormError(""); setExistingId(undefined); }}>Edit details</button>
+                {detail.canDelete && !confirmDelete && <button className="btn quiet danger" onClick={() => setConfirmDelete(true)}>Delete</button>}
+                {detail.canDelete && confirmDelete && (
+                  <span className="confirm-del" role="alert">
+                    Delete {c.name}?
+                    <button className="btn danger-solid" disabled={busy} onClick={remove}>Yes, delete</button>
+                    <button className="btn quiet" onClick={() => setConfirmDelete(false)}>Keep</button>
+                  </span>
+                )}
               </div>
             </header>
 

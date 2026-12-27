@@ -241,3 +241,11 @@ h2 { font-size: 17px; margin: 24px 0 12px; }
 .cust-form input:focus { outline: 2px solid var(--teal, #0F6B5C); outline-offset: 1px; }
 .cust-form-row { display: flex; gap: 8px; }
 .cust-form-row .btn { width: auto; padding: 8px 20px; }
+
+
+/* --- duplicate protection --- */
+.thread-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.btn.danger { color: #9b2c2c; border-color: #e1c4c4; }
+.btn.danger-solid { background: #9b2c2c; color: #fff; border-color: #9b2c2c; width: auto; padding: 6px 14px; }
+.confirm-del { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; }
+.confirm-del .btn { width: auto; padding: 6px 14px; }

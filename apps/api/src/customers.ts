@@ -18,6 +18,41 @@ const editBody = z.object({ ...fields, name: fields.name.optional() });
 /** Empty text becomes "nothing"; missing stays missing so edits only change what was sent. */
 const clean = (v: string | undefined) => (v === undefined ? undefined : v.trim() === "" ? null : v.trim());
 
+/** One standard form for a phone number, so 0747 706 729, 747706729 and +254747706729 match. */
+function phoneKey(raw: string | null | undefined): string | null {
+  const d = (raw ?? "").replace(/\D/g, "");
+  if (!d) return null;
+  if (d.startsWith("254") && d.length === 12) return d;
+  if (d.startsWith("0") && d.length === 10) return "254" + d.slice(1);
+  if (d.length === 9 && (d[0] === "7" || d[0] === "1")) return "254" + d;
+  return d;
+}
+const tidyPhone = (raw: string | null | undefined) => {
+  const k = phoneKey(raw);
+  return k ? "+" + k : null;
+};
+const tidyEmail = (raw: string | null | undefined) => {
+  const e = (raw ?? "").trim().toLowerCase();
+  return e || null;
+};
+
+/** Is this phone or email already used by another customer of the same company? */
+async function findDuplicate(tenantId: string, phone: string | null | undefined, email: string | null | undefined, exceptId?: string) {
+  const key = phoneKey(phone);
+  const mail = tidyEmail(email);
+  if (!key && !mail) return null;
+  const rows = await prisma.contact.findMany({
+    where: { tenantId, ...(exceptId ? { id: { not: exceptId } } : {}), OR: [{ phone: { not: null } }, { email: { not: null } }] },
+    select: { id: true, name: true, phone: true, email: true },
+  });
+  for (const r of rows) {
+    if (key && phoneKey(r.phone) === key) return { id: r.id, name: r.name, by: "phone number" };
+    if (mail && tidyEmail(r.email) === mail) return { id: r.id, name: r.name, by: "email address" };
+  }
+  return null;
+}
+const dupMessage = (d: { name: string; by: string }) => "A customer with this " + d.by + " already exists: " + d.name + ". Open them instead of adding a second record.";
+
 export async function registerCustomerRoutes(app: FastifyInstance) {
   // Search and list. Any signed-in user.
   app.get("/customers", { preHandler: requireAuth() }, async (req) => {
@@ -85,6 +120,7 @@ export async function registerCustomerRoutes(app: FastifyInstance) {
     });
     if (!c) return reply.code(404).send({ error: "Customer not found." });
     return {
+      canDelete: currentUser(req).role !== "AGENT",
       customer: {
         id: c.id,
         name: c.name,
@@ -131,13 +167,15 @@ export async function registerCustomerRoutes(app: FastifyInstance) {
     const parsed = createBody.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.issues[0]?.message ?? "Check the details." });
     const b = parsed.data;
+    const dup = await findDuplicate(user.tenantId, b.phone, b.email);
+    if (dup) return reply.code(409).send({ error: dupMessage(dup), existingId: dup.id });
     const made = await prisma.contact.create({
       data: {
         tenantId: user.tenantId,
         name: b.name,
         company: clean(b.company) ?? null,
-        phone: clean(b.phone) ?? null,
-        email: clean(b.email) ?? null,
+        phone: tidyPhone(b.phone),
+        email: tidyEmail(b.email),
         tags: [],
       },
     });
@@ -145,6 +183,25 @@ export async function registerCustomerRoutes(app: FastifyInstance) {
       data: { tenantId: user.tenantId, actorId: user.id, action: "customer.created", entity: "Contact", entityId: made.id },
     });
     return { id: made.id };
+  });
+
+  // Delete a customer. Supervisors and admins only, and only if the customer has no history.
+  app.delete("/customers/:id", { preHandler: requireAuth("SUPERVISOR", "ADMIN") }, async (req, reply) => {
+    const user = currentUser(req);
+    const { id } = req.params as { id: string };
+    const c = await prisma.contact.findFirst({
+      where: { id, tenantId: user.tenantId },
+      include: { _count: { select: { conversations: true, deals: true, payments: true } } },
+    });
+    if (!c) return reply.code(404).send({ error: "Customer not found." });
+    if (c._count.conversations + c._count.deals + c._count.payments > 0) {
+      return reply.code(409).send({ error: "This customer has calls, chats, deals or payments on record, so they cannot be deleted. Edit their details instead." });
+    }
+    await prisma.contact.delete({ where: { id } });
+    await prisma.eventLog.create({
+      data: { tenantId: user.tenantId, actorId: user.id, action: "customer.deleted", entity: "Contact", entityId: id },
+    });
+    return { ok: true };
   });
 
   // Change a customer's details.
@@ -156,13 +213,15 @@ export async function registerCustomerRoutes(app: FastifyInstance) {
     const found = await prisma.contact.findFirst({ where: { id, tenantId: user.tenantId } });
     if (!found) return reply.code(404).send({ error: "Customer not found." });
     const b = parsed.data;
+    const dup = await findDuplicate(user.tenantId, b.phone, b.email, id);
+    if (dup) return reply.code(409).send({ error: dupMessage(dup), existingId: dup.id });
     await prisma.contact.update({
       where: { id },
       data: {
         ...(b.name !== undefined ? { name: b.name } : {}),
         ...(b.company !== undefined ? { company: clean(b.company) } : {}),
-        ...(b.phone !== undefined ? { phone: clean(b.phone) } : {}),
-        ...(b.email !== undefined ? { email: clean(b.email) } : {}),
+        ...(b.phone !== undefined ? { phone: tidyPhone(b.phone) } : {}),
+        ...(b.email !== undefined ? { email: tidyEmail(b.email) } : {}),
       },
     });
     await prisma.eventLog.create({
