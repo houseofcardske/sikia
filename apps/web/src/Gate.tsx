@@ -3,6 +3,7 @@ import App from "./App";
 import Login from "./Login";
 import Inbox from "./Inbox";
 import Agents from "./Agents";
+import Customers from "./Customers";
 
 type Role = "AGENT" | "SUPERVISOR" | "ADMIN";
 type Me = { name: string; role: Role; tenantName: string };
@@ -13,17 +14,22 @@ const ROLE_NAMES: Record<Role, string> = {
   ADMIN: "Admin",
 };
 
+type Tab = "dash" | "inbox" | "customers" | "agents";
+
 function Body({ role }: { role: Role }) {
-  const [tab, setTab] = useState<"dash" | "inbox" | "agents">(role === "AGENT" ? "inbox" : "dash");
-  if (role === "AGENT") return <Inbox />;
+  const isAgent = role === "AGENT";
+  const [tab, setTab] = useState<Tab>(isAgent ? "inbox" : "dash");
+  const tabs: { key: Tab; label: string }[] = isAgent
+    ? [{ key: "inbox", label: "Inbox" }, { key: "customers", label: "Customers" }]
+    : [{ key: "dash", label: "Dashboard" }, { key: "inbox", label: "Inbox" }, { key: "customers", label: "Customers" }, { key: "agents", label: "Agents" }];
   return (
     <>
       <div className="tabs">
-        <button className={tab === "dash" ? "on" : ""} onClick={() => setTab("dash")}>Dashboard</button>
-        <button className={tab === "inbox" ? "on" : ""} onClick={() => setTab("inbox")}>Inbox</button>
-        <button className={tab === "agents" ? "on" : ""} onClick={() => setTab("agents")}>Agents</button>
+        {tabs.map((t) => (
+          <button key={t.key} className={tab === t.key ? "on" : ""} onClick={() => setTab(t.key)}>{t.label}</button>
+        ))}
       </div>
-      {tab === "dash" ? <App /> : tab === "inbox" ? <Inbox /> : <Agents />}
+      {tab === "dash" ? <App /> : tab === "inbox" ? <Inbox /> : tab === "customers" ? <Customers /> : <Agents />}
     </>
   );
 }
